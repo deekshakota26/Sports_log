@@ -41,7 +41,7 @@ The Week tab lists sessions per day. This is an example layout, not a real sched
 - **Badminton.** A skill list rated 1 to 5.
 - **Boxing.** English boxing: a catalog of moves and combinations, each rated 1 to 5, with sparring notes. The catalog persists and you can add to it.
 
-Every session also records how it felt, a mood emoji and a note.
+Every session also records how it felt, a mood emoji and a note. A "Did not happen" checkbox marks a planned session as skipped, with an optional reason, and the calendar shows it struck through.
 
 ## Period tracking
 

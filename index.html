@@ -122,6 +122,7 @@ nav.tabs button[aria-current=page]{background:var(--soft);color:var(--accent);fo
 .cal .cell.now{border-color:var(--accent)}
 .cal .cell.sel{background:var(--soft);border-color:var(--ink)}
 .chip{display:flex;justify-content:center;align-items:center;gap:2px;font-size:.52rem;letter-spacing:0;border-radius:5px;padding:1px 0;border:1px solid var(--line);color:var(--muted);line-height:1.3;overflow:hidden;white-space:nowrap}
+.chip.skip{text-decoration:line-through;opacity:.7}
 .chip.done{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .legend .chip{display:inline-block;padding:1px 6px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);
@@ -313,7 +314,7 @@ var CATALOG=[
 ['Crow hold (s)','cali','crow','reps','3x10','Knees high on the upper arms, both feet off the floor. Logged in seconds.']
 ];
 function defaultLib(){return CATALOG.map(function(c){return {id:c[1]+'-'+slug(c[0]),name:c[0],day:c[1],focus:c[2],type:c[3],scheme:c[4],desc:c[5],unit:c[6]||''}})}
-function defaults(){return {v:1,libv:6,lib:defaultLib(),plan:{},blocks:[],logs:[],cycles:[],warm:merge(clone(WARM),FLEXWARM),stretch:merge(clone(STRETCH),FLEXSTRETCH),swimDrills:clone(SWIMDRILLS),badSkills:clone(BADSKILLS),boxMoves:clone(BOXMOVES),boxCombos:clone(BOXCOMBOS)}}
+function defaults(){return {v:1,libv:6,lib:defaultLib(),plan:{},blocks:[],logs:[],cycles:[],skips:[],warm:merge(clone(WARM),FLEXWARM),stretch:merge(clone(STRETCH),FLEXSTRETCH),swimDrills:clone(SWIMDRILLS),badSkills:clone(BADSKILLS),boxMoves:clone(BOXMOVES),boxCombos:clone(BOXCOMBOS)}}
 function merge(a,b){Object.keys(b).forEach(function(k){a[k]=clone(b[k])});return a}
 function fixDay(p,map,ok){if(p&&p.items&&p.kind!=='swim')p.items=p.items.map(function(it){it.ex=map[it.ex]||it.ex;return it}).filter(function(it){return ok[it.ex]})}
 function migrate(o){
@@ -335,6 +336,7 @@ function migrate(o){
   }
   o.warm=o.warm||{};o.stretch=o.stretch||{};
   Object.keys(FLEXWARM).forEach(function(k){if(!o.warm[k])o.warm[k]=clone(FLEXWARM[k]);if(!o.stretch[k])o.stretch[k]=clone(FLEXSTRETCH[k])});
+  if(!o.skips)o.skips=[];
   if(!o.swimDrills)o.swimDrills=clone(SWIMDRILLS);
   if(!o.badSkills)o.badSkills=clone(BADSKILLS);
   if(!o.boxMoves)o.boxMoves=clone(BOXMOVES);
@@ -932,11 +934,12 @@ function moodAct(a,b){
 /* ---------- Calendar ---------- */
 var KINDNAME={box:'Boxing',bad:'Badminton',cali:'Calisthenics',upper:'Upper body',lower:'Lower body',swim:'Swimming',pole:'Pole dance',flex1:'Flexibility',flex2:'Flexibility'};
 var SHORT={'Boxing':'BOX','Badminton':'BAD','Calisthenics':'CALI','Upper body':'UPP','Lower body':'LOW','Flexibility':'FLEX','Swimming':'SWIM','Pole dance':'POLE'};
+function skipFor(date,kind){return (S.skips||[]).filter(function(k){return k.date===date&&k.day===kind})[0]||null}
 function dayItems(date){
   var idx=(parse(date).getDay()+6)%7,items=[],used={};
   SCHEDULE[idx].s.forEach(function(x){
     var kind=x[3]||'',log=kind?S.logs.filter(function(l){return l.date===date&&l.day===kind})[0]:null;
-    items.push({name:x[1],time:x[0],kind:kind,log:log});
+    items.push({name:x[1],time:x[0],kind:kind,log:log,skip:(kind&&!log)?skipFor(date,kind):null});
     if(log)used[log.id]=1;
   });
   S.logs.forEach(function(l){if(l.date===date&&!used[l.id])items.push({name:KINDNAME[l.day]||'Session',time:l.time||'',kind:l.day,log:l,extra:true})});
@@ -958,16 +961,17 @@ function dayCard(date,compact){
   items.forEach(function(it){
     var pill,sub='';
     if(it.log){pill='<span class="pill gym">Done</span>';sub=esc(logSummary(it.log))}
+    else if(it.skip){pill='<span class="pill">Did not happen</span>';sub=esc(it.skip.note||'')}
     else if(it.kind){pill='<span class="pill">'+(past?'Not logged':'Planned')+'</span>';if(GYMDAYS.indexOf(it.kind)>=0)sub=esc(focusLabel(it.kind,planDay(mondayOf(date),it.kind).focus))+' focus'}
     else pill='<span class="pill">log screen coming</span>';
     h+='<div class="sess" style="border-top:1px solid var(--line);padding-top:8px"><div style="min-width:0"><div>'+esc(it.name)+(it.log&&it.log.mood?' <span title="Mood">'+moodEmoji(it.log.mood)+'</span>':'')+' '+pill+'</div><div class="t">'+esc(it.time||'')+(sub?(it.time?' · ':'')+sub:'')+'</div></div>'+
-      (it.kind?'<button class="'+(it.log?'':'primary')+'" data-act="cal-open" data-kind="'+it.kind+'" data-date="'+date+'">'+(it.log?'View':'Log')+'</button>':'')+'</div>';
+      (it.kind?'<button class="'+(it.log?'':'primary')+'" data-act="cal-open" data-kind="'+it.kind+'" data-date="'+date+'">'+(it.log||it.skip?'View':'Log')+'</button>':'')+'</div>';
   });
   return h+'</section>';
 }
 function viewCalendar(){
   var d0=ui.calDate,h='<div class="seg"><button data-act="cal-mode" data-m="month" aria-pressed="'+(ui.calMode==='month')+'">Month</button><button data-act="cal-mode" data-m="week" aria-pressed="'+(ui.calMode==='week')+'">Week</button></div>';
-  var legend='<div class="legend"><span><span class="chip done">DONE</span> logged</span><span><span class="chip">PLAN</span> in your routine</span><span><span class="sw"></span>Period</span></div>';
+  var legend='<div class="legend"><span><span class="chip done">DONE</span> logged</span><span><span class="chip">PLAN</span> in your routine</span><span><span class="chip skip">SKIP</span> did not happen</span><span><span class="sw"></span>Period</span></div>';
   if(ui.calMode==='month'){
     var base=parse(d0),first=ymd(new Date(base.getFullYear(),base.getMonth(),1)),end=ymd(new Date(base.getFullYear(),base.getMonth()+1,0));
     var stop=addDays(end,6-((parse(end).getDay()+6)%7)),mon=base.getMonth();
@@ -976,7 +980,7 @@ function viewCalendar(){
     for(var d=mondayOf(first);d<=stop;d=addDays(d,1)){
       var its=dayItems(d),cls='cell'+(parse(d).getMonth()!==mon?' dim':'')+(d===today()?' now':'')+(d===d0?' sel':'')+(inCycle(d,S.cycles)?' per':'');
       h+='<button class="'+cls+'" data-act="cal-day" data-date="'+d+'" aria-label="'+esc(fmtLong(d))+'"><span class="n">'+parse(d).getDate()+'</span>'+
-        its.slice(0,3).map(function(it){return '<span class="chip'+(it.log?' done':'')+'">'+(SHORT[it.name]||'SESS')+(it.log&&it.log.mood?'<span style="font-size:.62rem">'+moodEmoji(it.log.mood)+'</span>':'')+'</span>'}).join('')+'</button>';
+        its.slice(0,3).map(function(it){return '<span class="chip'+(it.log?' done':it.skip?' skip':'')+'">'+(SHORT[it.name]||'SESS')+(it.log&&it.log.mood?'<span style="font-size:.62rem">'+moodEmoji(it.log.mood)+'</span>':'')+'</span>'}).join('')+'</button>';
     }
     h+='</div>'+legend+'<button class="quiet" data-act="cal-today" style="align-self:flex-start">Jump to today</button></section>';
     h+=dayCard(d0);
@@ -1005,8 +1009,19 @@ function calAct(a,b){
 /* ---------- Render ---------- */
 var VIEWS={box:viewBox,bad:viewBad,calendar:viewCalendar,pole:viewPole,swim:viewSwim,week:viewWeek,plan:viewPlan,today:viewToday,progress:viewProgress};
 var SUBS={box:'Boxing',bad:'Badminton',calendar:'What you did and what is next',pole:'Pole dance',swim:'Swimming',week:'Your routine',plan:'Plan the week',today:'Log a session',progress:'How it is going',cycle:'Cycle'};
+function skipCard(){
+  var t=ui.tab,src={today:ui.draft,swim:ui.swim,pole:ui.pole,bad:ui.bad,box:ui.box}[t];
+  if(!src||!src.date)return '';
+  var day=t==='today'?ui.draft.day:t,date=src.date;
+  if(S.logs.some(function(l){return l.date===date&&l.day===day}))return '';
+  var k=skipFor(date,day);
+  return '<section class="card"><label class="chk" style="flex-direction:row;color:var(--ink);font-size:.95rem;font-weight:500"><input type="checkbox" data-act="skip-toggle" data-day="'+day+'" data-date="'+date+'"'+(k?' checked':'')+'><span>Did not happen</span></label>'+
+    (k?'<label>Why (optional)<input type="text" data-skipnote="'+day+'|'+date+'" value="'+esc(k.note||'')+'" placeholder="Tired, travelling, injured"></label><div class="sub">Marked as skipped on the calendar. Saving a session here replaces it.</div>':'<div class="sub">Tick this if you skipped the planned session. Nothing else to fill in.</div>')+'</section>';
+}
 function render(){
-  document.getElementById('main').innerHTML=VIEWS[ui.tab]();
+  var html=VIEWS[ui.tab](),sc=['today','swim','pole','bad','box'].indexOf(ui.tab)>=0?skipCard():'';
+  if(sc)html=html.replace('</section>','</section>'+sc);
+  document.getElementById('main').innerHTML=html;
   document.getElementById('sub').textContent=SUBS[ui.tab];
   document.getElementById('tabs').innerHTML=TABS.map(function(t){return '<button data-act="goto" data-tab="'+t[0]+'"'+((t[0]===ui.tab||((ui.tab==='swim'||ui.tab==='pole'||ui.tab==='bad'||ui.tab==='box')&&t[0]==='today'))?' aria-current="page"':'')+'>'+t[1]+'</button>'}).join('');
 }
@@ -1017,6 +1032,10 @@ document.addEventListener('click',function(ev){
   var b=ev.target.closest('[data-act]');if(!b)return;
   var a=b.dataset.act,d=b.dataset.d,i,p;
   if(swimAct(a,b)||poleAct(a,b)||badAct(a,b)||boxAct(a,b)||calAct(a,b)||moodAct(a,b)||mailAct(a))return;
+  if(a==='skip-toggle'){
+    var sd=b.dataset.day,sdt=b.dataset.date,ex0=skipFor(sdt,sd);
+    if(ex0)S.skips=S.skips.filter(function(k){return k!==ex0});else S.skips.push({date:sdt,day:sd,note:''});
+    persist();render();toast(ex0?'Skip removed':'Marked as did not happen');return}
   if(a==='goto'){go(b.dataset.tab)}
   else if(a==='open-log'){ui.draft=newDraft(b.dataset.date,b.dataset.day);go('today')}
   else if(a==='wk'){ui.planWeek=addDays(ui.planWeek,+b.dataset.n);render()}
@@ -1086,6 +1105,7 @@ document.addEventListener('change',function(ev){
 });
 document.addEventListener('input',function(ev){
   var t=ev.target,ds=t.dataset;
+  if(ds.skipnote){var sp=ds.skipnote.split('|'),sk=skipFor(sp[1],sp[0]);if(sk){sk.note=t.value;persist()}return}
   if(swimInput(t)||poleInput(t)||badInput(t)||boxInput(t))return;
   if(ds.ex!==undefined){var e=ui.draft.ex[+ds.ex];if(ds.f==='w')e.w=t.value;else e.sets[+ds.set]=t.value}
   else if(ds.note!==undefined){ui.draft.note=t.value}
