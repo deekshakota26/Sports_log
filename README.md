@@ -58,3 +58,7 @@ The stored data has a library version (`libv`, currently 6). Opening the app upg
 ## Running and updating
 
 Open `index.html` in a browser. To use it as an app on Android, add the page to the home screen from the browser menu. Keep the same address so your data stays with it, since `localStorage` is tied to the page's origin.
+
+## Android app (branch `android-app`)
+
+This branch wraps the same page as a real Android app using Capacitor. The app file lives in `www/index.html`. GitHub Actions builds an installable debug APK on every push: open the Actions tab, pick the latest "Build Android APK" run, and download the `sports-log-apk` artifact. Unzip it, copy `app-debug.apk` to the phone and open it, allowing "install unknown apps" for your file manager or browser when Android asks. Data is stored inside the app, so it does not carry over from the web version: back up there and use Restore from text here.

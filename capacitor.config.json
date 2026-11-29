@@ -1,0 +1,6 @@
+{
+  "appId": "com.deeksha.sportslog",
+  "appName": "Sports Log",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}
