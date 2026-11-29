@@ -49,7 +49,7 @@ Log "Period started" and "Period ended" on Calendar or Plan. It shades the calen
 
 ## Backup and restore
 
-Under **Week → Backup**: Download backup file (named like `sports-log-backup-29-11-2026.json`), Show as text, Copy, Email backup, and Restore from a file or pasted text. The email button opens your mail app and copies the backup to the clipboard, so paste it into the message. It cannot attach a file, and sending it puts a copy in your email account.
+Under **Week → Backup** (the app also downloads a dated backup by itself when you open it and a week has passed since the last one): Download backup file (named like `sports-log-backup-29-11-2026.json`), Show as text, Copy, Email backup, and Restore from a file or pasted text. The email button opens your mail app and copies the backup to the clipboard, so paste it into the message. It cannot attach a file, and sending it puts a copy in your email account.
 
 ## Data versions
 
