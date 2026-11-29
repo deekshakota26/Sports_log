@@ -14,7 +14,7 @@ img{max-width:100%}
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
-/* Layout: one column phone app. Top title strip, scrolling screen, fixed bottom tab bar (Week, Plan, Today, Progress, Cycle). */
+/* Layout: one column phone app. Top title strip, scrolling screen, fixed bottom tab bar (Week, Calendar, Plan, Today, Progress). */
 :root{
   --bg:#F4F2F7; --surface:#FFFFFF; --ink:#241A33; --muted:#6B617C; --line:#E0DAE9;
   --accent:#A22C7B; --accent-ink:#FFFFFF; --period:#F6D3E5; --soft:#EFE9F5; --good:#2E7D5B; --warn:#B4531F;
@@ -385,9 +385,10 @@ function viewWeek(){
     });
     h+='</div></div>';
   });
-  h+='<section class="card"><h3>Backup</h3><div class="sub">Everything lives in this browser on your phone. Copy a backup now and then, and paste it back to restore. Email backup copies it and opens your email app, so you paste it into the message.</div>'+
-    '<textarea id="backup" aria-label="Backup text" placeholder="Tap Make backup, then copy it somewhere safe">'+esc(ui.backup)+'</textarea>'+
-    '<div class="row"><button data-act="mk-backup">Make backup</button><button data-act="cp-backup">Copy</button><a class="btnlink" data-act="mail-backup" href="mailto:?subject=Sports%20Log%20backup&body=Paste%20your%20backup%20here.%20It%20is%20already%20copied%20to%20your%20clipboard.">Email backup</a>'+
+  h+='<section class="card"><h3>Backup</h3><div class="sub">Everything lives in this browser on your phone. Download a backup file now and then. It is named with today\'s date, like sports-log-backup-29-11-2026.json, and lands in your Downloads folder, so move it somewhere safe. To restore, choose the file below and tap Restore. You can also copy the backup as text or email it, which puts a copy in your email account.</div>'+
+    '<label>Restore from a backup file<input type="file" id="bk-file" accept=".json,application/json,text/plain"></label>'+
+    '<textarea id="backup" aria-label="Backup text" placeholder="Tap Show as text to see the backup here, or choose a file above to restore">'+esc(ui.backup)+'</textarea>'+
+    '<div class="row"><button class="primary" data-act="dl-backup">Download backup file</button><button data-act="mk-backup">Show as text</button><button data-act="cp-backup">Copy</button><a class="btnlink" data-act="mail-backup" href="mailto:?subject=Sports%20Log%20backup&body=Paste%20your%20backup%20here.%20It%20is%20already%20copied%20to%20your%20clipboard.">Email backup</a>'+
     '<button data-act="restore" class="'+(ui.confirmRestore?'primary':'')+'">'+(ui.confirmRestore?'Tap again to replace everything':'Restore from text')+'</button></div></section>';
   return h;
 }
@@ -1039,6 +1040,10 @@ document.addEventListener('click',function(ev){
     if(dt2<op.start){toast('End date is before the start');return}
     op.end=dt2;persist();render();toast('Period end saved')}
   else if(a==='rm-cyc'){S.cycles=S.cycles.filter(function(c){return c.id!==b.dataset.c});persist();render()}
+  else if(a==='dl-backup'){
+    var dn=new Date(),fn='sports-log-backup-'+pad(dn.getDate())+'-'+pad(dn.getMonth()+1)+'-'+dn.getFullYear()+'.json';
+    try{var bl=new Blob([JSON.stringify(S)],{type:'application/json'}),u=URL.createObjectURL(bl),an=document.createElement('a');an.href=u;an.download=fn;document.body.appendChild(an);an.click();an.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast('Saved as '+fn)}
+    catch(e){ui.backup=JSON.stringify(S);render();toast('Could not download. Copy the text instead')}}
   else if(a==='mk-backup'){ui.backup=JSON.stringify(S);render();var t=document.getElementById('backup');if(t)t.select()}
   else if(a==='cp-backup'){
     var ta=document.getElementById('backup');if(!ta.value){ui.backup=JSON.stringify(S);render();ta=document.getElementById('backup')}
@@ -1053,6 +1058,7 @@ document.addEventListener('click',function(ev){
 });
 document.addEventListener('change',function(ev){
   var t=ev.target,ds=t.dataset,p;
+  if(t.id==='bk-file'){var fl=t.files&&t.files[0];if(fl){var fr=new FileReader();fr.onload=function(){ui.backup=String(fr.result||'');ui.confirmRestore=false;render();toast('File loaded. Tap Restore')};fr.readAsText(fl)}return}
   if(swimChange(t)||poleChange(t)||badChange(t)||boxChange(t))return;
   if(ds.planFocus){p=planDay(ui.planWeek,ds.planFocus);p.focus=t.value;p.items=defaultItems(ds.planFocus,t.value);persist();render()}
   else if(ds.planScheme){var k=ds.planScheme.split('|');planDay(ui.planWeek,k[0]).items.forEach(function(it){if(it.id===k[1])it.scheme=t.value.trim()||it.scheme});persist()}
