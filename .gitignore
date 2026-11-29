@@ -4,3 +4,4 @@ backup*
 *backup*.json
 data/
 *.log
+*.png

@@ -470,7 +470,7 @@ function viewWeek(){
     h+='</div></div>';
   });
   h+='<section class="card"><h3>Backup</h3><div class="sub">Everything lives in this browser on your phone. The app downloads a backup by itself when you open it and a week has passed since the last one. You can also download one now. It is named with today\'s date, like sports-log-backup-29-11-2026.json, and lands in your Downloads folder, so move it somewhere safe. To restore, choose the file below and tap Restore. You can also copy the backup as text or email it, which puts a copy in your email account.</div>'+
-    '<div class="sub">Last backup: '+(S.lastBackup?fmtLong(ymd(new Date(S.lastBackup))):'none yet')+'</div>'+
+    '<div class="sub">App version 2026-11-29 e. Last backup: '+(S.lastBackup?fmtLong(ymd(new Date(S.lastBackup))):'none yet')+'</div>'+
     '<label>Restore from a backup file<input type="file" id="bk-file" accept=".json,application/json,text/plain"></label>'+
     '<textarea id="backup" aria-label="Backup text" placeholder="Tap Show as text to see the backup here, or choose a file above to restore">'+esc(ui.backup)+'</textarea>'+
     '<div class="row"><button class="primary" data-act="dl-backup">Download backup file</button><button data-act="mk-backup">Show as text</button><button data-act="cp-backup">Copy</button><a class="btnlink" data-act="mail-backup" href="mailto:?subject=Sports%20Log%20backup&body=Paste%20your%20backup%20here.%20It%20is%20already%20copied%20to%20your%20clipboard.">Email backup</a>'+
@@ -1048,7 +1048,7 @@ function dayCard(date,compact){
     else if(it.kind){pill='<span class="pill">'+(past?'Not logged':'Planned')+'</span>';if(GYMDAYS.indexOf(it.kind)>=0)sub=esc(focusLabel(it.kind,planDay(mondayOf(date),it.kind).focus))+' focus'}
     else pill='<span class="pill">log screen coming</span>';
     h+='<div class="sess" style="border-top:1px solid var(--line);padding-top:8px"><div style="min-width:0"><div>'+esc(it.name)+(it.log&&it.log.mood?' <span title="Mood">'+moodEmoji(it.log.mood)+'</span>':'')+' '+pill+'</div><div class="t">'+esc(it.time||'')+(sub?(it.time?' · ':'')+sub:'')+'</div></div>'+
-      (it.kind?'<button class="'+(it.log?'':'primary')+'" data-act="cal-open" data-kind="'+it.kind+'" data-date="'+date+'">'+(it.log||it.skip?'View':'Log')+'</button>':'')+'</div>';
+      (it.kind?'<div class="row" style="flex-wrap:nowrap;gap:6px"><button class="'+(it.log?'':'primary')+'" data-act="cal-open" data-kind="'+it.kind+'" data-date="'+date+'">'+(it.log||it.skip?'View':'Log')+'</button>'+(it.log?'':'<button class="quiet" data-act="skip-toggle" data-day="'+it.kind+'" data-date="'+date+'">'+(it.skip?'Undo skip':'Did not happen')+'</button>')+'</div>':'')+'</div>';
   });
   return h+'</section>';
 }
