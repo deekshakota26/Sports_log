@@ -353,7 +353,89 @@ function load(){
   return mem;
 }
 var S=load()||defaults();
-function persist(){mem=S;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function rawSave(){mem=S;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function persist(){S.updatedAt=Date.now();rawSave();if(drv.on)drvSchedule()}
+
+/* ---------- Google Drive sync ---------- */
+var DKEY='gymlog.drive';
+var drv=(function(){try{return JSON.parse(localStorage.getItem(DKEY))||{}}catch(e){return {}}})();
+var drvTok=null,drvExp=0,drvMsg='',drvBusy=false,drvT=null,drvDirty=false;
+function drvSave(){try{localStorage.setItem(DKEY,JSON.stringify({cid:drv.cid||'',fileId:drv.fileId||'',on:!!drv.on,last:drv.last||0}))}catch(e){}}
+function drvShow(){if(ui.tab==='week')render()}
+function loadGis(){return new Promise(function(res,rej){
+  if(window.google&&google.accounts&&google.accounts.oauth2)return res();
+  var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=res;
+  sc.onerror=function(){rej(new Error('Could not load Google sign-in. Check your connection.'))};document.head.appendChild(sc)})}
+function drvToken(interactive){
+  if(drvTok&&Date.now()<drvExp-60000)return Promise.resolve(drvTok);
+  return loadGis().then(function(){return new Promise(function(res,rej){
+    var tc=google.accounts.oauth2.initTokenClient({client_id:drv.cid,scope:'https://www.googleapis.com/auth/drive.file',
+      callback:function(r){if(r&&r.access_token){drvTok=r.access_token;drvExp=Date.now()+(r.expires_in||3600)*1000;res(drvTok)}else rej(new Error((r&&(r.error_description||r.error))||'Sign-in failed'))},
+      error_callback:function(e){rej(new Error('Sign-in needed: '+((e&&e.type)||'closed')))}});
+    tc.requestAccessToken({prompt:interactive?(drv.on?'':'consent'):'none'});
+  })})}
+function drvApi(url,opt){opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+drvTok},opt.headers||{});
+  return fetch(url,opt).then(function(r){if(r.status===401)drvTok=null;if(!r.ok)throw new Error('Drive error '+r.status);return r})}
+function drvFind(){return drvApi('https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent("name='sports-log-data.json' and trashed=false")+'&fields=files(id)&spaces=drive')
+  .then(function(r){return r.json()}).then(function(j){return j.files&&j.files[0]?j.files[0].id:null})}
+function drvCreate(){
+  var bd='sportslogbound',meta=JSON.stringify({name:'sports-log-data.json',mimeType:'application/json'});
+  var body='--'+bd+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+meta+'\r\n--'+bd+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify(S)+'\r\n--'+bd+'--';
+  return drvApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:body})
+    .then(function(r){return r.json()}).then(function(j){return j.id})}
+function drvPut(id){return drvApi('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)})}
+function drvGet(id){return drvApi('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media').then(function(r){return r.json()})}
+function mergeDocs(a,b){
+  var newer=(b.updatedAt||0)>(a.updatedAt||0)?b:a,older=newer===a?b:a,m=clone(newer);
+  m.logs=m.logs||[];m.skips=m.skips||[];m.cycles=m.cycles||[];
+  var lk={},sk={},ck={};
+  m.logs.forEach(function(l){lk[l.date+'|'+l.day]=1});m.skips.forEach(function(k){sk[k.date+'|'+k.day]=1});m.cycles.forEach(function(c){ck[c.start]=1});
+  (older.logs||[]).forEach(function(l){if(!lk[l.date+'|'+l.day])m.logs.push(clone(l))});
+  (older.skips||[]).forEach(function(k){if(!sk[k.date+'|'+k.day])m.skips.push(clone(k))});
+  (older.cycles||[]).forEach(function(c){if(!ck[c.start])m.cycles.push(clone(c))});
+  m.updatedAt=Math.max(a.updatedAt||0,b.updatedAt||0);return m;
+}
+function drvSync(interactive,retry){
+  if(!drv.cid||drvBusy)return Promise.resolve();
+  drvBusy=true;drvMsg='Syncing...';drvShow();
+  return drvToken(interactive).then(function(){return drv.fileId?drv.fileId:drvFind()}).then(function(id){
+    if(!id)return drvCreate().then(function(nid){drv.fileId=nid;return null});
+    drv.fileId=id;return drvGet(id)})
+  .then(function(remote){
+    if(remote&&remote.logs&&remote.lib){S=mergeDocs(S,migrate(remote));rawSave()}
+    return drvPut(drv.fileId)})
+  .then(function(){drv.on=true;drv.last=Date.now();drvDirty=false;drvSave();drvMsg='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});drvBusy=false;ui.draft=null;drvShow()})
+  .catch(function(e){
+    drvBusy=false;
+    if(/404/.test(e.message)&&drv.fileId&&!retry){drv.fileId='';drvSave();return drvSync(interactive,true)}
+    drvMsg=drv.on?'Not synced yet. Tap Sync now. ('+e.message+')':e.message;drvShow()});
+}
+function drvSchedule(){clearTimeout(drvT);drvDirty=true;drvT=setTimeout(function(){
+  if(!drv.on||!drv.fileId)return;
+  if(drvTok&&Date.now()<drvExp-60000){drvApiPush()}else{drvMsg='Changes waiting. Tap Sync now.';drvShow()}},3000)}
+function drvApiPush(){drvPut(drv.fileId).then(function(){drvDirty=false;drv.last=Date.now();drvSave();drvMsg='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});drvShow()}).catch(function(){drvMsg='Changes waiting. Tap Sync now.';drvShow()})}
+function drvCard(){
+  var on=drv.on;
+  var h='<section class="card"><h3>Google Drive sync</h3><div class="sub">Keeps one file, sports-log-data.json, in your own Google Drive, so your phone and laptop share the same data. You can open that file in Drive. It sits in the cloud, under your Google account.</div>';
+  h+='<label>Google client ID<input type="text" id="drv-cid" data-drvcid value="'+esc(drv.cid||'')+'" placeholder="123456789-abc.apps.googleusercontent.com" autocomplete="off"></label>';
+  h+='<div class="row">'+(on?'<button class="primary" data-act="drv-sync">Sync now</button><button class="quiet" data-act="drv-off">Disconnect</button>':'<button class="primary" data-act="drv-on">Connect Google Drive</button>')+'</div>';
+  h+='<div class="sub" role="status">'+esc(drvMsg||(on?'Connected. Changes upload a few seconds after you save.':'Not connected.'))+(drv.last?' Last sync: '+esc(new Date(drv.last).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})):'')+'</div>';
+  h+='<details><summary>One-time setup: get a client ID</summary><ol class="sub" style="padding-left:18px;margin:6px 0 0">'+
+    '<li>Go to console.cloud.google.com and create a project.</li>'+
+    '<li>APIs and Services, Library: enable Google Drive API.</li>'+
+    '<li>OAuth consent screen: choose External, fill the app name and your email, and add your Google account as a test user. Later, set it to In production so sign-in does not expire.</li>'+
+    '<li>Credentials, Create credentials, OAuth client ID, type Web application.</li>'+
+    '<li>Under Authorized JavaScript origins add https://deekshakota26.github.io (no path at the end).</li>'+
+    '<li>Copy the client ID into the box above and tap Connect. Repeat the Connect step on each device.</li></ol></details>';
+  h+='<div class="sub">If two devices change things at the same time, sessions logged on either one are kept. After a pull, tap Sync now on the other device to see it.</div></section>';
+  return h+'';
+}
+function driveAct(a,b){
+  if(a==='drv-on'){var el=document.getElementById('drv-cid'),v=el?el.value.trim():drv.cid;if(!v){toast('Paste your client ID first');return true}drv.cid=v;drvSave();drvSync(true);return true}
+  if(a==='drv-sync'){drvSync(true);return true}
+  if(a==='drv-off'){drv.on=false;drvTok=null;drvSave();drvMsg='Disconnected. Your data stays on this device.';render();return true}
+  return false}
+
 
 var ui={calDate:today(),calMode:'month',tab:'week',planWeek:mondayOf(today()),draft:null,demo:false,progEx:null,backup:'',confirmRestore:false};
 
@@ -393,6 +475,7 @@ function viewWeek(){
     '<textarea id="backup" aria-label="Backup text" placeholder="Tap Show as text to see the backup here, or choose a file above to restore">'+esc(ui.backup)+'</textarea>'+
     '<div class="row"><button class="primary" data-act="dl-backup">Download backup file</button><button data-act="mk-backup">Show as text</button><button data-act="cp-backup">Copy</button><a class="btnlink" data-act="mail-backup" href="mailto:?subject=Sports%20Log%20backup&body=Paste%20your%20backup%20here.%20It%20is%20already%20copied%20to%20your%20clipboard.">Email backup</a>'+
     '<button data-act="restore" class="'+(ui.confirmRestore?'primary':'')+'">'+(ui.confirmRestore?'Tap again to replace everything':'Restore from text')+'</button></div></section>';
+  h+=drvCard();
   return h;
 }
 
@@ -1031,7 +1114,7 @@ function go(tab){ui.tab=tab;render();window.scrollTo(0,0)}
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('[data-act]');if(!b)return;
   var a=b.dataset.act,d=b.dataset.d,i,p;
-  if(swimAct(a,b)||poleAct(a,b)||badAct(a,b)||boxAct(a,b)||calAct(a,b)||moodAct(a,b)||mailAct(a))return;
+  if(swimAct(a,b)||poleAct(a,b)||badAct(a,b)||boxAct(a,b)||calAct(a,b)||moodAct(a,b)||mailAct(a)||driveAct(a,b))return;
   if(a==='skip-toggle'){
     var sd=b.dataset.day,sdt=b.dataset.date,ex0=skipFor(sdt,sd);
     if(ex0)S.skips=S.skips.filter(function(k){return k!==ex0});else S.skips.push({date:sdt,day:sd,note:''});
@@ -1105,6 +1188,7 @@ document.addEventListener('change',function(ev){
 });
 document.addEventListener('input',function(ev){
   var t=ev.target,ds=t.dataset;
+  if(ds.drvcid!==undefined){drv.cid=t.value.trim();drvSave();return}
   if(ds.skipnote){var sp=ds.skipnote.split('|'),sk=skipFor(sp[1],sp[0]);if(sk){sk.note=t.value;persist()}return}
   if(swimInput(t)||poleInput(t)||badInput(t)||boxInput(t))return;
   if(ds.ex!==undefined){var e=ui.draft.ex[+ds.ex];if(ds.f==='w')e.w=t.value;else e.sets[+ds.set]=t.value}
@@ -1113,5 +1197,7 @@ document.addEventListener('input',function(ev){
 });
 render();
 setTimeout(autoBackup,1200);
+if(drv.on&&drv.cid)setTimeout(function(){drvSync(false)},1500);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&drv.on&&drvTok&&Date.now()<drvExp-60000)drvSync(false)});
 })();
 </script>

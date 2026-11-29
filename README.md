@@ -58,3 +58,7 @@ The stored data has a library version (`libv`, currently 6). Opening the app upg
 ## Running and updating
 
 Open `index.html` in a browser. To use it as an app on Android, add the page to the home screen from the browser menu. Keep the same address so your data stays with it, since `localStorage` is tied to the page's origin.
+
+## Google Drive sync (optional)
+
+Week → Google Drive sync keeps one visible file, `sports-log-data.json`, in your own Google Drive so several devices share the same data. It uses the narrow `drive.file` permission, which only lets the app see files it created itself. You supply your own Google OAuth client ID (set up once in Google Cloud Console, steps are in the app); it is never stored in this repository. If two devices change things at once, sessions logged on either one are kept. The file is in the cloud under your Google account, so skip this if you want everything on-device only.
