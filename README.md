@@ -5,7 +5,7 @@ A personal, phone-only multi-sport fitness tracker. The whole app is one self-co
 ## Where the data lives
 
 - Everything you log is stored in the browser's `localStorage` (key `gymlog.v1`) on the device. Nothing is sent anywhere.
-- This repository holds only the app code. Your logged data is never in it, and `.gitignore` keeps backup and data files out.
+- This repository holds only the app code. Your logged data is never in it. Any numbers or names shown in this README are examples, and `.gitignore` keeps backup and data files out.
 - Because the data is in one browser, clearing site data or switching browser or phone loses it. Use **Week → Backup** now and then.
 
 ## Tabs
@@ -18,17 +18,19 @@ A personal, phone-only multi-sport fitness tracker. The whole app is one self-co
 | **Today** | Log a session: sets, reps, weights or hold seconds, warm-up and stretch checklists, how it felt, mood, a note, and an Add to Google Calendar link. Shows "Period day N" when relevant. |
 | **Progress** | A chart per exercise over time, with period weeks shaded. |
 
-## Weekly routine
+## Example week
 
-| Day | Sessions |
+The Week tab lists sessions per day. This is an example layout, not a real schedule. You edit the routine to match your own.
+
+| Day | Example sessions |
 |---|---|
-| Mon | Boxing, Badminton |
+| Mon | Sport A, Sport B |
 | Tue | Calisthenics |
-| Wed | Boxing |
+| Wed | Sport A |
 | Thu | Upper body |
 | Fri | Lower body |
-| Sat | Flexibility (7:30 to 9:00), Pole dance |
-| Sun | Flexibility (7:30 to 9:00), Swimming (11:00 to 13:00) |
+| Sat | Flexibility (morning), Sport C |
+| Sun | Flexibility (morning), Swimming |
 
 ## Sports
 
@@ -56,9 +58,3 @@ The stored data has a library version (`libv`, currently 6). Opening the app upg
 ## Running and updating
 
 Open `index.html` in a browser. To use it as an app on Android, add the page to the home screen from the browser menu. Keep the same address so your data stays with it, since `localStorage` is tied to the page's origin.
-
-## Known guesses to confirm
-
-- Boxing defence names and the two starter combinations.
-- Default calendar times and durations for pole, badminton and boxing.
-- The starter flexibility exercises.
